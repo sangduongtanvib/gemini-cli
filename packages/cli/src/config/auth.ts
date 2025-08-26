@@ -39,5 +39,12 @@ export const validateAuthMethod = (authMethod: string): string | null => {
     return null;
   }
 
+  if (authMethod === AuthType.USE_AWS_BEDROCK) {
+    if (!process.env['AWS_ACCESS_KEY_ID'] || !process.env['AWS_SECRET_ACCESS_KEY']) {
+      return 'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables are required for AWS Bedrock. Add them to your environment and try again!';
+    }
+    return null;
+  }
+
   return 'Invalid auth method selected.';
 };

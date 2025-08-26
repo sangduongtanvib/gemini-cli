@@ -56,6 +56,16 @@ export const useAuthCommand = (
         await clearCachedCredentialFile();
 
         settings.setValue(scope, 'selectedAuthType', authType);
+        
+        // Update model based on auth type
+        if (authType === AuthType.USE_AWS_BEDROCK) {
+          // Set model to AWS Bedrock default when AWS Bedrock is selected
+          const bedrockModel = process.env['AWS_BEDROCK_MODEL'] || 'us.anthropic.claude-sonnet-4-20250514-v1:0';
+          config.setModel(bedrockModel);
+          // Also save to settings to persist the change
+          settings.setValue(scope, 'model', bedrockModel);
+        }
+        
         if (
           authType === AuthType.LOGIN_WITH_GOOGLE &&
           config.isBrowserLaunchSuppressed()

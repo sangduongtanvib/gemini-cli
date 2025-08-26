@@ -442,6 +442,9 @@ export class Config {
   setModel(newModel: string): void {
     if (this.contentGeneratorConfig) {
       this.contentGeneratorConfig.model = newModel;
+    } else {
+      // Initialize contentGeneratorConfig if it doesn't exist
+      this.contentGeneratorConfig = { model: newModel };
     }
   }
 

@@ -362,7 +362,7 @@ export async function main() {
   });
 
   const nonInteractiveConfig = await validateNonInteractiveAuth(
-    settings.merged.selectedAuthType,
+    argv.authType as AuthType || settings.merged.selectedAuthType,
     settings.merged.useExternalAuth,
     config,
   );

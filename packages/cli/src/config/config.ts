@@ -30,6 +30,7 @@ import {
   ShellTool,
   EditTool,
   WriteFileTool,
+  AuthType,
 } from '@google/gemini-cli-core';
 import type { Settings } from './settings.js';
 
@@ -53,6 +54,7 @@ const logger = {
 
 export interface CliArgs {
   model: string | undefined;
+  authType: string | undefined;
   sandbox: boolean | string | undefined;
   sandboxImage: string | undefined;
   debug: boolean | undefined;
@@ -92,6 +94,11 @@ export async function parseArguments(settings: Settings): Promise<CliArgs> {
           type: 'string',
           description: `Model`,
           default: process.env['GEMINI_MODEL'],
+        })
+        .option('auth-type', {
+          type: 'string',
+          choices: Object.values(AuthType),
+          description: 'Authentication type to use (use-gemini, use-vertex-ai, login-with-google, cloud-shell, use-aws-bedrock)',
         })
         .option('prompt', {
           alias: 'p',

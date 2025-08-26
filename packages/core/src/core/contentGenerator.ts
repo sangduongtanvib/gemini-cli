@@ -14,7 +14,7 @@ import type {
 } from '@google/genai';
 import { GoogleGenAI } from '@google/genai';
 import { createCodeAssistContentGenerator } from '../code_assist/codeAssist.js';
-import { DEFAULT_GEMINI_MODEL } from '../config/models.js';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_BEDROCK_CLAUDE_MODEL } from '../config/models.js';
 import type { Config } from '../config/config.js';
 
 import type { UserTierId } from '../code_assist/types.js';
@@ -39,6 +39,11 @@ export interface ContentGenerator {
 
   embedContent(request: EmbedContentParameters): Promise<EmbedContentResponse>;
 
+  generateJson?(
+    request: GenerateContentParameters,
+    userPromptId: string,
+  ): Promise<GenerateContentResponse>;
+
   userTier?: UserTierId;
 }
 
@@ -47,6 +52,7 @@ export enum AuthType {
   USE_GEMINI = 'gemini-api-key',
   USE_VERTEX_AI = 'vertex-ai',
   CLOUD_SHELL = 'cloud-shell',
+  USE_AWS_BEDROCK = 'aws-bedrock',
 }
 
 export type ContentGeneratorConfig = {
@@ -55,6 +61,10 @@ export type ContentGeneratorConfig = {
   vertexai?: boolean;
   authType?: AuthType | undefined;
   proxy?: string | undefined;
+  // AWS Bedrock specific
+  awsAccessKeyId?: string;
+  awsSecretAccessKey?: string;
+  awsRegion?: string;
 };
 
 export function createContentGeneratorConfig(
@@ -65,9 +75,15 @@ export function createContentGeneratorConfig(
   const googleApiKey = process.env['GOOGLE_API_KEY'] || undefined;
   const googleCloudProject = process.env['GOOGLE_CLOUD_PROJECT'] || undefined;
   const googleCloudLocation = process.env['GOOGLE_CLOUD_LOCATION'] || undefined;
+  
+  // AWS Bedrock credentials
+  const awsAccessKeyId = process.env['AWS_ACCESS_KEY_ID'] || undefined;
+  const awsSecretAccessKey = process.env['AWS_SECRET_ACCESS_KEY'] || undefined;
+  const awsRegion = process.env['AWS_REGION'] || process.env['AWS_DEFAULT_REGION'] || 'us-east-1';
 
   // Use runtime model from config if available; otherwise, fall back to parameter or default
-  const effectiveModel = config.getModel() || DEFAULT_GEMINI_MODEL;
+  const effectiveModel = config.getModel() || 
+    (authType === AuthType.USE_AWS_BEDROCK ? DEFAULT_BEDROCK_CLAUDE_MODEL : DEFAULT_GEMINI_MODEL);
 
   const contentGeneratorConfig: ContentGeneratorConfig = {
     model: effectiveModel,
@@ -96,6 +112,14 @@ export function createContentGeneratorConfig(
   ) {
     contentGeneratorConfig.apiKey = googleApiKey;
     contentGeneratorConfig.vertexai = true;
+
+    return contentGeneratorConfig;
+  }
+
+  if (authType === AuthType.USE_AWS_BEDROCK && awsAccessKeyId && awsSecretAccessKey) {
+    contentGeneratorConfig.awsAccessKeyId = awsAccessKeyId;
+    contentGeneratorConfig.awsSecretAccessKey = awsSecretAccessKey;
+    contentGeneratorConfig.awsRegion = awsRegion;
 
     return contentGeneratorConfig;
   }
@@ -152,6 +176,20 @@ export async function createContentGenerator(
     });
     return new LoggingContentGenerator(googleGenAI.models, gcConfig);
   }
+
+  if (config.authType === AuthType.USE_AWS_BEDROCK) {
+    const { AWSBedrockProvider } = await import('../providers/aws-bedrock-provider.js');
+    return new LoggingContentGenerator(
+      new AWSBedrockProvider({
+        model: config.model,
+        awsAccessKeyId: config.awsAccessKeyId!,
+        awsSecretAccessKey: config.awsSecretAccessKey!,
+        awsRegion: config.awsRegion!,
+      }),
+      gcConfig,
+    );
+  }
+
   throw new Error(
     `Error creating contentGenerator: Unsupported authType: ${config.authType}`,
   );
